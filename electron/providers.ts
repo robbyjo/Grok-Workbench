@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomUUID, createHash } from 'node:crypto';
 import {
   existsSync,
   readFileSync,
@@ -18,11 +18,20 @@ export interface ProviderProfile {
   name: string;
   baseUrl: string;
   model: string;
+  models?: Array<{ model: string; contextWindow: number }>;
   contextWindow: number;
   backend: 'chat_completions' | 'responses' | 'messages';
   revision: string;
 }
-export const providerModel = (id: string) => 'workbench-' + id;
+export const providerModel = (id: string, model?: string) =>
+  'workbench-' +
+  id +
+  (model ? '-m-' + createHash('sha256').update(model).digest('hex').slice(0, 16) : '');
+export const profileModels = (p: ProviderProfile) =>
+  (p.models ?? [{ model: p.model, contextWindow: p.contextWindow }]).map((m) => ({
+    ...m,
+    id: providerModel(p.id, m.model === p.model ? undefined : m.model),
+  }));
 const begin = '# BEGIN GROK WORKBENCH PROVIDERS';
 const end = '# END GROK WORKBENCH PROVIDERS';
 export class Providers {
@@ -58,6 +67,7 @@ export class Providers {
       ...p,
       needsRecovery: this.recovery?.profile.id === p.id,
       modelId: providerModel(p.id),
+      choices: profileModels(p),
       hasKey: this.sessions.has(p.id) || existsSync(this.keyPath(p.id)),
       remembered: existsSync(this.keyPath(p.id)),
     }));
@@ -86,7 +96,7 @@ export class Providers {
     this.get(id);
     this.key(id);
   }
-  environment(base: NodeJS.ProcessEnv, selected?: string): NodeJS.ProcessEnv {
+  environment(base: NodeJS.ProcessEnv, selected?: string, modelId?: string): NodeJS.ProcessEnv {
     if (this.recovery)
       throw new Error(
         'A provider update did not finish. Edit the marked profile in Settings → Providers and save its reviewed configuration before starting an engine.',
@@ -103,6 +113,8 @@ export class Providers {
     }
     if (selected) {
       this.assert(selected);
+      if (modelId && !profileModels(this.get(selected)).some((m) => m.id === modelId))
+        throw Error('Selected provider model is unavailable. Choose a model again.');
       // The native overlay allows model defaults and still applies managed requirements.
       // Preserve an existing inline overlay; path-based overlays need explicit reconciliation.
       if (env.GROK_CONFIG_PATH && !env.GROK_CONFIG)
@@ -120,7 +132,7 @@ export class Providers {
       }
       env.GROK_CONFIG = JSON.stringify({
         ...overlay,
-        models: { ...overlay.models, default: providerModel(selected) },
+        models: { ...overlay.models, default: modelId ?? providerModel(selected) },
       });
     }
     return env;
@@ -156,11 +168,31 @@ export class Providers {
       input.contextWindow > 10000000
     )
       throw new Error('Choose an API backend and context window of 1,024–10,000,000 tokens.');
+    const models = input.models ?? [{ model: input.model, contextWindow: input.contextWindow }];
+    if (!Array.isArray(models) || !models.length || models.length > 30)
+      throw Error('Choose one to thirty models per provider.');
+    const checked = models.map((m: Wire) => {
+      if (
+        !m ||
+        !Number.isSafeInteger(m.contextWindow) ||
+        m.contextWindow < 1024 ||
+        m.contextWindow > 10000000
+      )
+        throw Error('Invalid model context window.');
+      return { model: clean(m.model, 200), contextWindow: m.contextWindow };
+    });
+    if (
+      new Set(checked.map((m) => m.model)).size !== checked.length ||
+      checked[0].model !== input.model ||
+      checked[0].contextWindow !== input.contextWindow
+    )
+      throw Error('Model IDs must be unique and the first model must be the default.');
     return {
       id,
       name: clean(input.name, 120),
       baseUrl: url.href.replace(/\/$/, ''),
       model: clean(input.model, 200),
+      models: checked,
       contextWindow: input.contextWindow,
       backend: input.backend,
       revision: randomUUID(),
@@ -188,13 +220,15 @@ export class Providers {
       throw new Error('Provider block is malformed. Review config.toml in Configuration.');
     const base =
       start < 0 ? original : original.slice(0, start) + original.slice(finish + end.length);
-    const lines = profiles.map((p) => {
-      const versionHeader =
-        p.backend === 'messages' && new URL(p.baseUrl).hostname === 'api.anthropic.com'
-          ? 'extra_headers = { "anthropic-version" = "2023-06-01" }\n'
-          : '';
-      return `\n[model.${providerModel(p.id)}]\nmodel = ${JSON.stringify(p.model)}\nname = ${JSON.stringify(p.name)}\nbase_url = ${JSON.stringify(p.baseUrl)}\nenv_key = ${JSON.stringify(this.variable(p.id))}\nauth_provider = "workbench-desktop-key-required"\napi_backend = ${JSON.stringify(p.backend)}\ncontext_window = ${p.contextWindow}\n${versionHeader}`;
-    });
+    const lines = profiles.flatMap((p) =>
+      profileModels(p).map((m) => {
+        const versionHeader =
+          p.backend === 'messages' && new URL(p.baseUrl).hostname === 'api.anthropic.com'
+            ? 'extra_headers = { "anthropic-version" = "2023-06-01" }\n'
+            : '';
+        return `\n[model.${m.id}]\nmodel = ${JSON.stringify(m.model)}\nname = ${JSON.stringify(p.name + (m.model === p.model ? '' : ' / ' + m.model))}\nbase_url = ${JSON.stringify(p.baseUrl)}\nenv_key = ${JSON.stringify(this.variable(p.id))}\nauth_provider = "workbench-desktop-key-required"\napi_backend = ${JSON.stringify(p.backend)}\ncontext_window = ${m.contextWindow}\n${versionHeader}`;
+      }),
+    );
     // A named, failing credential helper blocks the native fallback to an unrelated
     // xAI key when these model entries are used outside the desktop's environment.
     const command = process.platform === 'win32' ? 'powershell.exe' : '/bin/sh';
@@ -307,7 +341,7 @@ export class Providers {
     if (existsSync(this.keyPath(id))) unlinkSync(this.keyPath(id));
   }
   modelSelection(value: string) {
-    const p = this.profiles.find((p) => providerModel(p.id) === value);
+    const p = this.profiles.find((p) => profileModels(p).some((m) => m.id === value));
     if (p) this.assert(p.id);
     else if (value.startsWith('workbench-'))
       throw new Error('Provider is missing. Choose an available profile.');

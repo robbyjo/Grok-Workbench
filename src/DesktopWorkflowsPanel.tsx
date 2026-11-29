@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import DesignMode from './DesignMode';
 import type { Wire } from '../shared/types';
 const choices = [
   ['pdf', 'PDF & OCR'],
@@ -161,6 +162,7 @@ export default function DesktopWorkflowsPanel({ id }: { id: string }) {
             Open task browser
           </button>
           <p>{state.browser.url}</p>
+          {state.browser.open && <DesignMode id={id} />}
           {state.browser.review && (
             <article>
               <strong>Review form submission</strong>

@@ -8,6 +8,7 @@ import { git } from '../electron/git-runner';
 import { Worktrees } from '../electron/worktrees';
 import { Actions } from '../electron/actions';
 import { TaskWorkflows } from '../electron/task-workflows';
+import { Director } from '../electron/director';
 async function fixture() {
   const folder = await realpath(await mkdtemp(join(tmpdir(), 'workbench-task-'))),
     root = join(folder, 'repo');
@@ -56,6 +57,16 @@ test('task creates a real isolated worktree, executes configured tests, persists
   const review = await f.tasks.preview(f.thread.id, 'Edit a and b', [f.action.id]),
     created = await f.tasks.create(review.token);
   await f.tasks.run(created.id, created.prompt);
+  const delivered = f.store
+    .thread(f.thread.id)
+    .entries.filter((e) => e.id === 'workflow-result-' + created.workflowId);
+  assert.equal(delivered.length, 1);
+  assert.match(delivered[0].text, /Tests passed/);
+  new TaskWorkflows(f.store, new Worktrees(f.store), f.actions);
+  assert.equal(
+    f.store.thread(f.thread.id).entries.filter((e) => e.id === delivered[0].id).length,
+    1,
+  );
   assert.deepEqual(inherited, selection);
   const row = f.tasks.list(created.id)[0];
   assert.equal(row.status, 'review');
@@ -121,4 +132,54 @@ test('failed tests are retained, cancellation stops owned action and restart nev
   const recovered = new TaskWorkflows(f.store, new Worktrees(f.store), f.actions);
   assert.equal(recovered.list(created.id)[0].status, 'interrupted');
   assert.equal(f.actions.running(), false);
+});
+
+test('Director requires opt-in, exposes action IDs without argv and reports a real isolated task back once', async () => {
+  const f = await fixture(),
+    director = new Director(f.store, f.tasks, f.actions, () => true);
+  try {
+    const status = JSON.parse(
+      (await director.invoke(f.thread.id, 'workbench_background_status', {})).content[0].text,
+    );
+    assert.equal(status.actions[0].id, f.action.id);
+    assert.equal(status.actions[0].args, undefined);
+    await assert.rejects(
+      director.invoke(f.thread.id, 'workbench_background_task', {
+        prompt: 'Task',
+        testActionIds: [f.action.id],
+      }),
+      /Enable Director/,
+    );
+    f.store.state.settings.director = true;
+    const created = JSON.parse(
+      (
+        await director.invoke(f.thread.id, 'workbench_background_task', {
+          prompt: 'Edit files',
+          testActionIds: [f.action.id],
+        })
+      ).content[0].text,
+    );
+    await assert.rejects(
+      director.invoke(created.id, 'workbench_background_task', {
+        prompt: 'Nested',
+        testActionIds: [f.action.id],
+      }),
+      /Nested/,
+    );
+    const deadline = Date.now() + 15000;
+    while (
+      !['review', 'tests-failed', 'interrupted'].includes(f.tasks.list(created.id)[0].status) &&
+      Date.now() < deadline
+    )
+      await new Promise((r) => setTimeout(r, 50));
+    assert.equal(f.tasks.list(created.id)[0].status, 'review');
+    assert.equal(
+      f.store
+        .thread(f.thread.id)
+        .entries.filter((e) => e.id === 'workflow-result-' + created.workflowId).length,
+      1,
+    );
+  } finally {
+    f.actions.shutdown();
+  }
 });

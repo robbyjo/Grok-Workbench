@@ -50,6 +50,8 @@ export class Agents {
   canConnect = () => true;
   beforeWork = async () => {};
   beforePrompt = async (_id: string) => {};
+  promptContext = async (_id: string): Promise<string> => '';
+  turnFinished = (_id: string, _turn: string) => {};
   sessionMcpServers: (id: string) => Wire[] = () => [];
   private draining = new Set<string>();
   private connections = new Map<string, Connection>();
@@ -390,7 +392,13 @@ export class Agents {
       throw error;
     }
   }
-  async prompt(id: string, text: string, attachments: Attachment[], queuedId?: string) {
+  async prompt(
+    id: string,
+    text: string,
+    attachments: Attachment[],
+    queuedId?: string,
+    extra?: { context: string; sources: Wire[] },
+  ) {
     if (attachments.reduce((total, item) => total + (item.data?.length ?? 0), 0) > 12 * 1024 * 1024)
       throw new Error('Inline images exceed 12 MiB. Send fewer images in this prompt.');
     const thread = this.store.thread(id);
@@ -404,12 +412,14 @@ export class Agents {
     await this.connect(id);
     if (thread.status !== 'idle') throw new Error('Chat is not ready.');
     await this.beforePrompt(id);
+    const policyContext = await this.promptContext(id);
     if (!this.canStart()) throw new Error('Wait for the workspace or configuration operation.');
     if (thread.status !== 'idle') throw new Error('Chat is no longer ready.');
     const connection = this.connections.get(id)!;
     const turn = randomUUID();
     connection.turn = turn;
     thread.status = 'running';
+    thread.usage = undefined;
     thread.error = undefined;
     thread.entries.push({
       id: randomUUID(),
@@ -420,16 +430,18 @@ export class Agents {
           ? `\n\nAttached: ${attachments.map((item) => item.name).join(', ')}`
           : ''),
       turn,
-      data: attachments.length
-        ? {
-            attachments: attachments.map(({ id, name, url, mimeType }) => ({
-              id,
-              name,
-              url,
-              mimeType,
-            })),
-          }
-        : undefined,
+      data:
+        attachments.length || extra?.sources.length
+          ? {
+              referenceChats: extra?.sources,
+              attachments: attachments.map(({ id, name, url, mimeType }) => ({
+                id,
+                name,
+                url,
+                mimeType,
+              })),
+            }
+          : undefined,
     });
     if (thread.title === 'New chat')
       thread.title = text.replace(/\s+/g, ' ').slice(0, 60) || 'Attached files';
@@ -437,7 +449,7 @@ export class Agents {
     // Commit delivery and removal from the queue together. A pre-delivery crash leaves it paused.
     this.store.flush();
     this.store.touch();
-    const prompt: Wire[] = [{ type: 'text', text }];
+    const prompt: Wire[] = [{ type: 'text', text: text + (extra?.context ?? '') + policyContext }];
     for (const attachment of attachments) {
       if (attachment.id)
         prompt.push({
@@ -502,6 +514,7 @@ export class Agents {
       if (resultEntry) this.store.completeResult(id, resultEntry.id);
       if (thread.status !== 'idle') for (const row of thread.queue ?? []) row.state = 'paused';
       this.store.flush();
+      this.turnFinished(id, turn);
       this.emit({ type: 'attention', id, kind: thread.status === 'idle' ? 'complete' : 'failure' });
       if (thread.status === 'idle') setImmediate(() => void this.drainQueue(id));
     }

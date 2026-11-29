@@ -2,6 +2,17 @@
 
 Current source version: **Grok Workbench 0.9.0**, with the pinned Grok Rust library embedded instead of a packaged CLI. Linux is experimental and macOS is UNTESTED; dates below use America/New_York. Earlier sections retain historical version-specific names and results.
 
+## Development workbench extensions (November 29, 2026)
+
+[Setup and scope](WORKBENCH-EXTENSIONS.md). Source additions after 0.9.0: bounded chat references, local visual Design Mode, configured dictation, opt-in Director and durable background results/task board, UTC usage history/activity calendar, separate native account homes, Telegram/Discord/Slack polling bridges and multiple models per provider. The native engine and published 0.9.0 packages are unchanged.
+
+- Backend regression: **152 passed, 3 skipped** (155 total); skips are POSIX/Linux-only cases on this Windows host. Includes actual managed Git worktrees/tests and idempotent result delivery, Director opt-in/nesting checks, durable reference scope/bounds, usage accounting, account homes, provider routing and all three messaging protocol fixtures.
+- GUI regression: **16 passed** across the full source Electron/website suite. The new real embedded-engine scenario verifies attached chat context, both configured routing models and reconnect, synthetic transcription into a draft without automatic sending, real local preview selection/styles and screenshot attachment, task-board/settings rendering, account switching and restart persistence. Native auxiliary/summary requests are distinguished from main chat inference requests.
+- Additional microphone scenario: **1 passed**, using Chromium's synthetic media device with real `getUserMedia` and `MediaRecorder`. Unarmed audio and video requests are denied; armed audio records, uploads multipart data to the local fixture endpoint and inserts the transcript into the draft. No physical microphone or hosted transcription service is used.
+- Production renderer/main build, type checking, formatting and whitespace validation pass. Task-board and settings screenshots were visually inspected. Focused scenarios were repeated after final UI/configuration hardening.
+
+These are source/local-fixture results. Live Telegram/Discord/Slack publication, hosted STT/provider matrices, physical microphone quality, a second real OAuth account's refresh/expiry lifecycle, real account quota, target-platform GUI acceptance and a new portable package remain unvalidated. No external messaging token was configured and no message was sent to another person during acceptance.
+
 ## Desktop workflows 0.9.0 (November 2)
 
 [Setup and limits](DESKTOP-WORKFLOWS.md). All nine categories have bounded implementations on unchanged Grok Build 1.0.45 / binding 0.6.0. Native engine SHA-256 remains `6c327c6e4af4095a08739d9c14200d3bb47fff390a090b9384412a5d48bcd960`.

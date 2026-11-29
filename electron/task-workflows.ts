@@ -34,10 +34,44 @@ export class TaskWorkflows {
           'Workbench stopped. Review the preserved worktree before continuing the chat or running tests manually.';
       }
     this.persist();
+    for (const row of this.rows) this.deliver(row);
   }
   private persist() {
     this.store.history.setValue('task-workflows', this.rows);
     this.store.flush();
+  }
+  private deliver(row: Wire) {
+    if (active(row) || row.delivered) return;
+    const source = this.store.state.threads.find((t) => t.id === row.sourceId);
+    if (!source) return;
+    const key = 'workflow-result-' + row.id;
+    // Stable entry ID makes restart delivery idempotent, including a crash between writes.
+    const exists =
+      !!this.store.history.db
+        .prepare('SELECT 1 FROM entries WHERE thread=? AND id=?')
+        .get(source.id, key) || source.entries.some((e) => e.id === key);
+    if (!exists) {
+      source.entries.push({
+        id: key,
+        type: 'notice',
+        text: `Background task ${row.status}: ${this.store.thread(row.threadId).title}. ${row.status === 'review' ? 'Tests passed; changes are ready for review.' : 'Open the task chat to inspect the outcome.'}`,
+        data: {
+          workflowId: row.id,
+          threadId: row.threadId,
+          status: row.status,
+          tests: row.results?.map((r: Wire) => ({
+            name: r.name,
+            status: r.status,
+            exitCode: r.exitCode,
+          })),
+          error: row.error,
+        },
+      });
+      this.store.completeResult(source.id, key);
+      this.store.flush();
+    }
+    row.delivered = true;
+    this.persist();
   }
   list(id: string) {
     return this.rows.filter((row) => row.threadId === id || row.sourceId === id);
@@ -187,6 +221,7 @@ export class TaskWorkflows {
       }
     } finally {
       this.stopped.delete(row.id);
+      this.deliver(row);
     }
   }
   cancel(id: string) {
@@ -197,6 +232,7 @@ export class TaskWorkflows {
     if (row.runId) this.actions.cancel(row.runId);
     this.stopAgent(id);
     this.persist();
+    this.deliver(row);
     return true;
   }
   private row(id: string) {

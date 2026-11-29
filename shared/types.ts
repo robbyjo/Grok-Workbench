@@ -43,6 +43,8 @@ export interface Entry {
   turn?: string;
 }
 export interface Thread {
+  providerModel?: string;
+  accountSessions?: Record<string, string | undefined>;
   providerId?: string;
   readState?: { revision: string; firstUnread?: string };
   id: string;
@@ -78,6 +80,7 @@ export interface Thread {
   }>;
 }
 export interface Settings {
+  director?: boolean;
   language?: import('./i18n').Language;
   executable: string;
   defaultPermissionMode?: import('./permissions').PermissionMode;

@@ -11,6 +11,10 @@ import type { DesktopWorkflows } from './desktop-workflows';
 import { desktopWorkflowTools } from './workflows/schema';
 
 export class WorkbenchTools {
+  extraTools: Wire[] = [];
+  extraInvoke: (id: string, name: string, input: Wire) => Promise<Wire> = async () => {
+    throw Error('Tool unavailable.');
+  };
   private server?: Server;
   private endpoint = '';
   private tokens = new Map<string, string>();
@@ -42,6 +46,7 @@ export class WorkbenchTools {
           input.operation === 'list'
             ? {
                 tools: [
+                  ...this.extraTools,
                   ...workbenchTools(process.platform === 'win32'),
                   ...(this.workstation ? applicationTools : []),
                   ...(this.workflows ? desktopWorkflowTools : []),
@@ -89,6 +94,7 @@ export class WorkbenchTools {
     if (!input || typeof input !== 'object' || Array.isArray(input))
       throw new Error('Tool input must be an object.');
     const schema = [
+      ...this.extraTools,
       ...workbenchTools(process.platform === 'win32'),
       ...(this.workstation ? applicationTools : []),
       ...(this.workflows ? desktopWorkflowTools : []),
@@ -96,6 +102,7 @@ export class WorkbenchTools {
     if (!schema || Object.keys(input).some((k) => !Object.hasOwn(schema.properties, k)))
       throw new Error('Unknown tool or argument.');
     let value: any;
+    if (this.extraTools.some((t) => t.name === name)) return this.extraInvoke(id, name, input);
     if (this.workflows?.handles(name)) {
       if (
         !['workflow_status', 'workflow_artifact', 'browser_view', 'zotero_read'].includes(name) &&

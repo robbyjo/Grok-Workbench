@@ -1,5 +1,9 @@
 # Extended workbench (unreleased source)
 
+## Later development additions
+
+For chat references, local Design Mode, dictation, Director/background completion reporting, task board, usage/accounts, messaging bridges and multiple models per provider, see [WORKBENCH-EXTENSIONS.md](WORKBENCH-EXTENSIONS.md). The original extended-workbench scope below describes the earlier implementation and its acceptance limits.
+
 These additions are available in the source checkout. The published 0.8.4 executable does not contain them. Existing native engine/storage formats and the adjacent portable profile are retained.
 
 ## Scheduled automations

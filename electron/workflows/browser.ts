@@ -2,6 +2,7 @@ import { BrowserWindow, session } from 'electron';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import type { Wire } from '../../shared/types';
+import { designInspector, localPreviewURL } from '../design-inspector';
 type BrowserState = {
   window: BrowserWindow;
   frame?: string;
@@ -10,6 +11,8 @@ type BrowserState = {
   armed?: Wire;
   localOrigins: Set<string>;
   downloads: Wire[];
+  navigation?: number;
+  design?: { token: string; url: string; selection: Wire; navigation: number };
 };
 const validURL = (value: string) => {
   const url = new URL(value);
@@ -17,11 +20,48 @@ const validURL = (value: string) => {
     throw new Error('Use an HTTP(S) URL without embedded credentials.');
   return url;
 };
-const local = (url: URL) =>
-  /^(localhost|.*\.localhost|127\.|0\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|\[::1\])/i.test(
-    url.hostname,
-  );
+const local = localPreviewURL;
 export class TaskBrowser {
+  async designMode(id: string, enabled: boolean) {
+    const s = this.get(id),
+      url = validURL(s.window.webContents.getURL());
+    if (!local(url) || !s.localOrigins.has(url.origin))
+      throw Error('Design Mode is available only on explicitly opened local previews.');
+    s.design = undefined;
+    return this.js(
+      s,
+      enabled ? designInspector : `(()=>{globalThis.__wbDesign?.stop();return {enabled:false};})()`,
+    );
+  }
+  async designRead(id: string) {
+    const s = this.get(id),
+      url = validURL(s.window.webContents.getURL());
+    if (!local(url) || !s.localOrigins.has(url.origin)) throw Error('Open a local preview first.');
+    const selection = await this.js(s, 'globalThis.__wbDesign?.selection ?? null');
+    if (!selection) throw Error('Enable Design Mode, then click an element in the preview.');
+    if (selection.url !== url.href || JSON.stringify(selection).length > 12000)
+      throw Error('Selection changed or exceeds the limit.');
+    s.design = { token: randomUUID(), url: url.href, selection, navigation: s.navigation ?? 0 };
+    return s.design;
+  }
+  async designContext(id: string, token: string, shot: boolean) {
+    const s = this.get(id),
+      review = s.design;
+    if (!review || review.token !== token || s.window.webContents.getURL() !== review.url)
+      throw Error('Refresh the Design Mode selection after navigation.');
+    s.design = undefined;
+    const image = shot
+      ? (await s.window.webContents.capturePage()).resize({ width: 1200 }).toPNG()
+      : undefined;
+    if (
+      s.window.isDestroyed() ||
+      s.window.webContents.getURL() !== review.url ||
+      (s.navigation ?? 0) !== review.navigation
+    )
+      throw Error('Preview navigated during capture. Select and review again.');
+    if (image && image.length > 4 * 1024 * 1024) throw Error('Preview screenshot exceeds 4 MiB.');
+    return { selection: review.selection, image };
+  }
   private windows = new Map<string, BrowserState>();
   private epochs = new Map<string, number>();
   constructor(
@@ -143,6 +183,8 @@ export class TaskBrowser {
       }
     });
     window.webContents.on('did-navigate', () => {
+      s.navigation = (s.navigation ?? 0) + 1;
+      s.design = undefined;
       s.frame = undefined;
       s.review = undefined;
       this.changed();

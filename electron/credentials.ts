@@ -5,7 +5,10 @@ import { encryptedStorageAvailable } from './credential-storage';
 export class Credentials {
   private file: string;
   private session?: string;
-  constructor(root: string) {
+  constructor(
+    root: string,
+    private allowEnvironment = true,
+  ) {
     this.file = join(root, 'xai-api-key.bin');
   }
   private encryptionAvailable() {
@@ -15,7 +18,7 @@ export class Credentials {
     return {
       saved: existsSync(this.file),
       session: Boolean(this.session),
-      environment: Boolean(process.env.XAI_API_KEY),
+      environment: this.allowEnvironment && Boolean(process.env.XAI_API_KEY),
       encryptedStorage: this.encryptionAvailable(),
     };
   }
@@ -35,6 +38,10 @@ export class Credentials {
   }
   environment(mode: string) {
     const env = { ...process.env };
+    if (!this.allowEnvironment) {
+      delete env.XAI_API_KEY;
+      delete env.GROK_CODE_XAI_API_KEY;
+    }
     if (mode === 'oauth') {
       delete env.XAI_API_KEY;
       delete env.GROK_CODE_XAI_API_KEY;

@@ -15,6 +15,7 @@ export default function ProviderSettings({ thread }: { thread?: Thread }) {
     [name, setName] = useState(''),
     [baseUrl, setUrl] = useState(''),
     [model, setModel] = useState(''),
+    [extraModels, setExtraModels] = useState(''),
     [backend, setBackend] = useState('chat_completions'),
     [contextWindow, setContext] = useState(128000),
     [key, setKey] = useState(''),
@@ -47,6 +48,7 @@ export default function ProviderSettings({ thread }: { thread?: Thread }) {
     setName('');
     setUrl('');
     setModel('');
+    setExtraModels('');
     setKey('');
   }
   return (
@@ -67,6 +69,16 @@ export default function ProviderSettings({ thread }: { thread?: Thread }) {
             name,
             baseUrl,
             model,
+            models: [
+              { model, contextWindow },
+              ...extraModels
+                .split('\n')
+                .filter((v) => v.trim())
+                .map((line) => {
+                  const [routing, limit] = line.trim().split(/\s+/);
+                  return { model: routing, contextWindow: limit ? Number(limit) : contextWindow };
+                }),
+            ],
             backend,
             contextWindow,
           }).then((v) => {
@@ -107,6 +119,15 @@ export default function ProviderSettings({ thread }: { thread?: Thread }) {
             value={model}
             maxLength={200}
             onChange={(e) => setModel(e.target.value)}
+          />
+        </label>
+        <label>
+          Additional models (one routing ID and optional context limit per line)
+          <textarea
+            aria-label="Additional provider models"
+            value={extraModels}
+            onChange={(e) => setExtraModels(e.target.value)}
+            placeholder="another-model 128000"
           />
         </label>
         <label>
@@ -217,6 +238,12 @@ export default function ProviderSettings({ thread }: { thread?: Thread }) {
                   setName(p.name);
                   setUrl(p.baseUrl);
                   setModel(p.model);
+                  setExtraModels(
+                    (p.choices ?? [])
+                      .filter((m: Wire) => m.model !== p.model)
+                      .map((m: Wire) => `${m.model} ${m.contextWindow}`)
+                      .join('\n'),
+                  );
                   setBackend(p.backend);
                   setContext(p.contextWindow);
                   setRemember(p.remembered);
@@ -284,6 +311,37 @@ export function ProviderSelector({ thread, rows }: { thread: Thread; rows: Wire[
           ))}
         </select>
       </label>
+      {thread.providerId && (
+        <label>
+          Model in this provider
+          <select
+            aria-label="Model in this provider"
+            disabled={busy || ['running', 'approval', 'connecting'].includes(thread.status)}
+            value={
+              thread.providerModel ?? rows.find((p) => p.id === thread.providerId)?.modelId ?? ''
+            }
+            onChange={async (e) => {
+              const value = e.target.value;
+              setBusy(true);
+              try {
+                await window.desktop.call('providers:model', { id: thread.id, model: value });
+              } catch (e) {
+                setError(String(e));
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            {rows
+              .find((p) => p.id === thread.providerId)
+              ?.choices?.map((m: Wire) => (
+                <option key={m.id} value={m.id}>
+                  {m.model}
+                </option>
+              ))}
+          </select>
+        </label>
+      )}
       <small>
         {t('Changing provider starts a fresh native session; the desktop transcript is retained.')}
       </small>

@@ -1,5 +1,9 @@
 # Local workflow parity audit
 
+## Current development additions
+
+Source after 0.9.0 adds reference-chat context, local Design Mode, configured dictation, Director/background result reporting and task board, usage history and isolated account profiles, Telegram/Discord/Slack bridges and multi-model provider profiles. See [WORKBENCH-EXTENSIONS.md](WORKBENCH-EXTENSIONS.md) for exact scope and validation boundaries. Published 0.9.0 executables remain unchanged; the historical version notes below retain their original evidence scope.
+
 Release scope snapshot: October 29, 2026 (America/New_York); **Grok Workbench 0.8.4** with embedded Grok Build source `2bdd1d6a6369de0e8c68132ea4539e9abd9e14a8` (library 1.0.45). Full local workflow parity is not achieved. The October 31 unreleased source now adds local scheduling and paired remote access; agent execution on remote hosts remains future work.
 
 **October 31 extended workbench (unreleased):** local interval/daily/one-time schedules and run recovery; GitHub PR polling with bounded opt-in continuation; scoped bearer-authenticated loopback mobile/REST access; encrypted/session-only native model provider profiles; local PDF and inert Office/Markdown/media previews; a sandboxed temporary browser preview; six-language navigation/common controls and personalization. Detailed delivered scope and acceptance boundaries are in [EXTENDED-WORKBENCH.md](EXTENDED-WORKBENCH.md). External tunnels/devices, hosted provider matrices, live PR lifecycle, full-interface translation and packaged-release acceptance remain distinct open gates. The published 0.8.4 assets are unchanged.

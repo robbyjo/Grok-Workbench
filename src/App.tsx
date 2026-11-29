@@ -1,6 +1,9 @@
 import ConfigControls from './ConfigControls';
 import SettingsTabs from './SettingsTabs';
 import BackgroundSettings from './BackgroundSettings';
+import WorkbenchExtensions from './WorkbenchExtensions';
+import TaskBoard from './TaskBoard';
+import { ChatReferences, DictationButton } from './ComposerExtensions';
 import RemoteSettings from './RemoteSettings';
 import ProviderSettings from './ProviderSettings';
 import { t, setLanguage } from '../shared/i18n';
@@ -169,6 +172,16 @@ function Activity({ entry }: { entry: Thread['entries'][number] }) {
   return (
     <div className={`message ${entry.type}`}>
       <div className="message-label">{entry.type === 'user' ? 'You' : 'Grok'}</div>
+      {!!entry.data?.referenceChats?.length && (
+        <div className="reference-receipt">
+          {entry.data.referenceChats.map((ref: Wire) => (
+            <span key={ref.id} title={ref.project}>
+              Referenced: {ref.title} · {ref.scope}
+              {ref.truncated ? ' · excerpt' : ''}
+            </span>
+          ))}
+        </div>
+      )}
       {entry.data?.attachments?.map((asset: Wire) => (
         <MediaPreview key={asset.id ?? asset.name} asset={asset} />
       ))}
@@ -229,6 +242,7 @@ export default function App() {
   const [activeId, setActiveId] = useState<string>();
   const [projectId, setProjectId] = useState<string>();
   const [search, setSearch] = useState(false);
+  const [board, setBoard] = useState(false);
   const [organize, setOrganize] = useState(false),
     [tasks, setTasks] = useState(false);
   const [historyPage, setHistoryPage] = useState<{
@@ -267,6 +281,7 @@ export default function App() {
     return () => window.removeEventListener('workbench:insert-prompt', insert);
   }, []);
   const [attached, setAttached] = useState<Record<string, Wire[]>>({});
+  const [references, setReferences] = useState<Record<string, Wire[]>>({});
   const [pending, setPending] = useState<Record<string, boolean>>({});
   const [permissions, setPermissions] = useState<Permission[]>([]);
   const [questions, setQuestions] = useState<UserQuestion[]>([]);
@@ -367,6 +382,7 @@ export default function App() {
         setDrafts(value.composer ?? {});
         setFileDrafts(value.files ?? {});
         setAttached(value.attachments ?? {});
+        setReferences(value.references ?? {});
         recoveryReady.current = true;
       })
       .catch((reason) => setError(String(reason)));
@@ -380,6 +396,7 @@ export default function App() {
           value: {
             composer: drafts,
             attachments: attached,
+            references,
             files: Object.fromEntries(
               Object.entries(fileDrafts).filter(([, d]) => d.text !== d.savedText),
             ),
@@ -388,7 +405,7 @@ export default function App() {
         .catch((e) => setError(String(e)));
     }, 500);
     return () => clearTimeout(timer);
-  }, [drafts, fileDrafts, attached]);
+  }, [drafts, fileDrafts, attached, references]);
   useEffect(() => {
     if (!activeId) return;
     let current = true;
@@ -579,6 +596,10 @@ export default function App() {
     return () => window.removeEventListener('keydown', keyboard);
   }, [project?.id, configurationDirty, state.settings.shortcuts]);
   async function send() {
+    if (busy && references[draftKey]?.length) {
+      setError('Wait for the active turn before sending chat references.');
+      return;
+    }
     if (busy) {
       if (thread && draft.trim()) {
         const result = await action('agent:queue', { id: thread.id, text: draft });
@@ -601,6 +622,7 @@ export default function App() {
     setSearchHit(undefined);
     const text = draft;
     const files = attached[draftKey] ?? [];
+    const refs = references[draftKey] ?? [];
     setPending((value) => ({ ...value, [id]: true }));
     setDrafts((value) => ({ ...value, [draftKey]: '', [id]: '' }));
     setAttached((value) => ({ ...value, [draftKey]: [], [id]: [] }));
@@ -610,7 +632,9 @@ export default function App() {
         id,
         text,
         attachments: files.map((item) => item.id),
+        references: refs,
       });
+      setReferences((value) => ({ ...value, [draftKey]: [], [id]: [] }));
     } catch (reason) {
       setError(String(reason));
       setDrafts((value) => ({ ...value, [id]: value[id] || text }));
@@ -857,6 +881,7 @@ export default function App() {
             <strong>{thread?.title ?? 'New chat'}</strong>
           </div>
           <div className="toolbar">
+            <button onClick={() => setBoard(true)}>Task board</button>
             {thread && (
               <>
                 <span className={`status-label ${thread.status}`}>
@@ -1088,6 +1113,11 @@ export default function App() {
                     }
                   >
                     <Activity entry={entry} />
+                    {entry.data?.workflowId && entry.data?.threadId && (
+                      <button onClick={() => setActiveId(entry.data!.threadId)}>
+                        Open background task
+                      </button>
+                    )}
                     {thread &&
                       entry.turn &&
                       entry.type === 'notice' &&
@@ -1263,6 +1293,28 @@ export default function App() {
                       ))}
                     </div>
                   )}
+                  {thread && (
+                    <ChatReferences
+                      key={'refs-' + thread.id}
+                      id={thread.id}
+                      value={references[draftKey] ?? []}
+                      changed={(value) => setReferences((old) => ({ ...old, [draftKey]: value }))}
+                      disabled={busy}
+                    />
+                  )}
+                  <DictationButton
+                    key={'dictation-' + draftKey}
+                    disabled={busy}
+                    insert={(text) =>
+                      setDrafts((value) => ({
+                        ...value,
+                        [draftKey]:
+                          (value[draftKey] ?? '') +
+                          ((value[draftKey] ?? '').trim() ? ' ' : '') +
+                          text,
+                      }))
+                    }
+                  />
                   <textarea
                     ref={composer}
                     aria-label="Message Grok"
@@ -1547,6 +1599,7 @@ export default function App() {
         </div>
       )}
       {search && <ChatSearch close={() => setSearch(false)} select={selectSearchHit} />}
+      {board && <TaskBoard state={state} select={setActiveId} close={() => setBoard(false)} />}
       {organize && (
         <Organization state={state} close={() => setOrganize(false)} updated={setState} />
       )}
@@ -1691,6 +1744,11 @@ export default function App() {
                   id: 'providers',
                   name: t('Providers'),
                   content: <ProviderSettings thread={thread} />,
+                },
+                {
+                  id: 'extensions',
+                  name: 'Workbench extensions',
+                  content: <WorkbenchExtensions state={state} />,
                 },
                 {
                   id: 'models',

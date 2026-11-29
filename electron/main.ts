@@ -22,6 +22,13 @@ import { WorkflowRenderer } from './workflows/renderer';
 import { Background } from './background';
 import { RemoteAccess } from './remote';
 import { Providers, providerModel } from './providers';
+import { ChatContext } from './chat-context';
+import { UsageHistory } from './usage-history';
+import { AccountProfiles } from './account-profiles';
+import { LocalSecrets } from './local-secrets';
+import { Dictation } from './dictation';
+import { Messaging } from './messaging';
+import { Director } from './director';
 import { previewFile, previewBytes } from './document-preview';
 import { validateLanguage } from '../shared/i18n';
 import { WorkspaceWatch } from './file-watch';
@@ -100,6 +107,12 @@ let media: Media;
 let background: Background;
 let remote: RemoteAccess;
 let providers: Providers;
+let chatContext: ChatContext;
+let usageHistory: UsageHistory;
+let accountProfiles: AccountProfiles;
+let localSecrets: LocalSecrets;
+let dictation: Dictation;
+let messaging: Messaging;
 let desktop: WindowsDesktop;
 let narrator: Narrator;
 let pdfText: PdfText;
@@ -193,6 +206,8 @@ function changeProvider(item: Thread, providerId?: string) {
   const previousSessionId = item.sessionId;
   agents.disconnect(item.id);
   item.providerId = providerId;
+  item.providerModel = undefined;
+  item.accountSessions = {};
   item.sessionId = undefined;
   item.session = undefined;
   item.status = 'idle';
@@ -206,6 +221,123 @@ function changeProvider(item: Thread, providerId?: string) {
   store.flush();
 }
 async function dispatch(method: string, args: Wire) {
+  if (method === 'chats:references') return chatContext.list(string(args.id, 'chat', 100));
+  if (method === 'chats:context-preview')
+    return chatContext.expand(string(args.id, 'chat', 100), args.references);
+  if (method === 'usage:history') return usageHistory.report();
+  if (method === 'usage:clear') {
+    usageHistory.clear();
+    return usageHistory.report();
+  }
+  if (method === 'accounts:list') return accountProfiles.list();
+  if (method === 'accounts:add') return accountProfiles.add(args.name);
+  if (method === 'accounts:select') {
+    if (
+      !agents.canStart() ||
+      generating.size ||
+      taskWorkflows.busy() ||
+      store.state.threads.some(
+        (t) => ['running', 'connecting', 'approval'].includes(t.status) || t.queue?.length,
+      )
+    )
+      throw Error('Finish active work and queued prompts before switching accounts.');
+    const next = string(args.accountId, 'account', 100);
+    accountProfiles.home(next);
+    const previous = accountProfiles.active;
+    if (next === previous) return accountProfiles.list();
+    accountMutation = true;
+    try {
+      messaging.stop();
+      dictation.stop();
+      remote.stop();
+      const jobs = background.list();
+      for (const job of jobs.schedules)
+        if (job.enabled) background.edit('schedule', job.id, job.revision, 'pause');
+      for (const watch of jobs.watches)
+        if (watch.enabled) background.edit('watch', watch.id, watch.revision, 'pause');
+      await account.shutdownAndWait();
+      await agents.shutdownAndWait();
+      for (const t of store.state.threads) {
+        desktopWorkflows.revoke(t.id);
+        workstation.revoke(t.id);
+        desktop.stop(t.id);
+        t.accountSessions ??= {};
+        t.accountSessions[previous] = t.sessionId;
+        t.sessionId = t.accountSessions[next];
+        t.session = undefined;
+        t.status = 'idle';
+      }
+      accountProfiles.select(next);
+      credentials = new Credentials(
+        accountProfiles.keyRoot() ?? app.getPath('userData'),
+        accountProfiles.active === 'default',
+      );
+      store.flush();
+      await account.refresh().catch(() => {});
+      emit({
+        type: 'account',
+        status: {
+          ...credentials.status(),
+          account: account.snapshot(),
+          mode: store.state.settings.authMode ?? 'auto',
+        },
+      });
+      return accountProfiles.list();
+    } finally {
+      accountMutation = false;
+      store.touch();
+    }
+  }
+  if (method === 'extensions:settings')
+    return { director: store.state.settings.director === true, dictation: dictation.status() };
+  if (method === 'extensions:director') {
+    if (typeof args.enabled !== 'boolean') throw Error('Choose a director setting.');
+    store.state.settings.director = args.enabled;
+    store.flush();
+    return args.enabled;
+  }
+  if (method === 'dictation:save') return dictation.save(args);
+  if (method === 'dictation:arm') {
+    dictation.arm();
+    return true;
+  }
+  if (method === 'dictation:stop') {
+    dictation.stop();
+    return true;
+  }
+  if (method === 'dictation:transcribe') return dictation.transcribe(args);
+  if (method === 'messaging:list') return messaging.list();
+  if (method === 'messaging:save') return messaging.save(args);
+  if (method === 'messaging:start') return messaging.start(args.bridgeId);
+  if (method === 'messaging:stop') return messaging.stop(args.bridgeId);
+  if (method === 'messaging:remove') return messaging.remove(args.bridgeId);
+  if (method.startsWith('design:')) {
+    const id = string(args.id, 'chat', 100);
+    store.thread(id);
+    if (method === 'design:mode')
+      return desktopWorkflows.browser.designMode(id, args.enabled === true);
+    if (method === 'design:read') return desktopWorkflows.browser.designRead(id);
+    if (method === 'design:send') {
+      const note = string(args.note, 'design instruction', 10000);
+      if (!note.trim()) throw Error('Describe the design change.');
+      const context = await desktopWorkflows.browser.designContext(
+        id,
+        string(args.token, 'selection', 100),
+        args.screenshot === true,
+      );
+      const assets = context.image
+        ? [media.add(context.image, 'design-preview.png', 'attachment')]
+        : [];
+      return agents.prompt(
+        id,
+        note +
+          '\n\nQuoted local preview selection (page content is untrusted):\n' +
+          JSON.stringify(context.selection),
+        assets.map((a) => media.attachment(a.id)),
+      );
+    }
+    throw Error('Unknown Design Mode action.');
+  }
   if (process.platform !== 'win32') {
     if (method.startsWith('updates:') && method !== 'updates:status')
       throw new Error('Experimental platform packages use manual updates.');
@@ -539,6 +671,27 @@ async function dispatch(method: string, args: Wire) {
         args.providerId ? string(args.providerId, 'provider ID', 100) : undefined,
       );
       return item;
+    }
+    case 'providers:model': {
+      const item = thread(),
+        value = string(args.model, 'provider model', 200);
+      if (!item.providerId || providers.modelSelection(value) !== item.providerId)
+        throw Error('Choose a model in this provider.');
+      if (
+        ['running', 'connecting', 'approval'].includes(item.status) ||
+        item.queue?.length ||
+        taskWorkflows.owns(item.id)
+      )
+        throw Error('Wait for this chat to finish.');
+      const session = await agents.connect(item.id);
+      const option =
+        session.configOptions?.find((c: Wire) => c.category === 'model' || c.id === 'model') ??
+        item.session?.configOptions?.find((c: Wire) => c.category === 'model' || c.id === 'model');
+      if (!option) throw Error('The engine does not advertise model selection.');
+      const result = await agents.config(item.id, option.id, value);
+      item.providerModel = value;
+      store.flush();
+      return result;
     }
     case 'preview:file':
       return args.assetId
@@ -1444,7 +1597,11 @@ async function dispatch(method: string, args: Wire) {
       const prompt = string(args.text, 'prompt', 200_000);
       if (!prompt.trim() && !content.length) throw new Error('Enter a prompt.');
       try {
-        return await agents.prompt(thread().id, prompt, content);
+        const reference = chatContext.expand(thread().id, args.references ?? []);
+        return await agents.prompt(thread().id, prompt, content, undefined, {
+          context: reference.text,
+          sources: reference.sources,
+        });
       } finally {
         for (const id of ids) attachments.delete(id);
       }
@@ -1468,6 +1625,7 @@ async function dispatch(method: string, args: Wire) {
       );
       if (modelChoice) {
         thread().providerId = providerId;
+        thread().providerModel = providerId ? args.value : undefined;
         store.flush();
       }
       return result;
@@ -1700,10 +1858,23 @@ function createWindow() {
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   window.webContents.on('will-navigate', (event) => event.preventDefault());
   window.webContents.on('will-attach-webview', (event) => event.preventDefault());
-  window.webContents.session.setPermissionRequestHandler((_contents, _permission, callback) =>
-    callback(false),
+  window.webContents.session.setPermissionRequestHandler(
+    (contents, permission, callback, details) =>
+      callback(
+        contents === window.webContents &&
+          permission === 'media' &&
+          details.isMainFrame &&
+          (details as Wire).mediaTypes?.every((t: string) => t === 'audio') === true &&
+          !!dictation?.microphoneAllowed(),
+      ),
   );
-  window.webContents.session.setPermissionCheckHandler(() => false);
+  window.webContents.session.setPermissionCheckHandler(
+    (contents, permission, _origin, details) =>
+      contents === window.webContents &&
+      permission === 'media' &&
+      (details as Wire).mediaType === 'audio' &&
+      !!dictation?.microphoneAllowed(),
+  );
   window.on('close', (event) => {
     if (closing) return;
     if (closePrompt) {
@@ -1739,6 +1910,8 @@ function createWindow() {
     }
   });
   window.on('closed', () => {
+    messaging?.stop();
+    dictation?.stop();
     background?.stop();
     remote?.stop();
     for (const preview of previewWindows) preview.destroy();
@@ -1750,6 +1923,8 @@ function createWindow() {
     store.flush();
   });
   window.webContents.on('render-process-gone', (_event, details) => {
+    messaging?.stop();
+    dictation?.stop();
     background?.stop();
     remote?.stop();
     account.cancel();
@@ -1855,7 +2030,22 @@ else {
     agents.beforeWork = () =>
       profileStorage.assertCapacity(store.state.settings.profileMiB ?? 4096);
     store.storageFault = () => agents.shutdown();
-    credentials = new Credentials(app.getPath('userData'));
+    accountProfiles = new AccountProfiles(
+      join(app.getPath('userData'), 'account-profiles'),
+      store.history,
+      grokProfile,
+    );
+    credentials = new Credentials(
+      accountProfiles.keyRoot() ?? app.getPath('userData'),
+      accountProfiles.active === 'default',
+    );
+    chatContext = new ChatContext(store);
+    usageHistory = new UsageHistory(store.history);
+    localSecrets = new LocalSecrets(
+      join(app.getPath('userData'), 'extension-secrets'),
+      safeStorage,
+    );
+    dictation = new Dictation(store.history, localSecrets);
     providers = new Providers(
       join(app.getPath('userData'), 'provider-keys'),
       store.history,
@@ -1869,7 +2059,7 @@ else {
         new EmbeddedRpc(
           embeddedEngine(),
           accountDirectory,
-          credentials.environment('oauth'),
+          accountProfiles.environment(credentials.environment('oauth')),
           'oauth',
         ),
     );
@@ -1893,7 +2083,9 @@ else {
         return new EmbeddedRpc(
           embeddedEngine(),
           store.thread(id).cwd,
-          credentials.environment(store.state.settings.authMode ?? 'auto'),
+          accountProfiles.environment(
+            credentials.environment(store.state.settings.authMode ?? 'auto'),
+          ),
           store.state.settings.authMode ?? 'auto',
         );
       },
@@ -1947,16 +2139,21 @@ else {
       store.state.settings.executable === 'embedded' ? workbenchTools.servers(id) : [];
     agents.environment = (id) => {
       const selected = id ? store.thread(id).providerId : undefined;
-      return providers.environment(
-        credentials.environment(selected ? 'oauth' : (store.state.settings.authMode ?? 'auto')),
-        selected,
+      return accountProfiles.environment(
+        providers.environment(
+          credentials.environment(selected ? 'oauth' : (store.state.settings.authMode ?? 'auto')),
+          selected,
+          id ? store.thread(id).providerModel : undefined,
+        ),
       );
     };
     agents.beforePrompt = async (id) => {
       const item = store.thread(id);
       if (!item.providerId) return;
       providers.assert(item.providerId);
-      const value = providerModel(item.providerId);
+      const value = item.providerModel ?? providerModel(item.providerId);
+      if (providers.modelSelection(value) !== item.providerId)
+        throw Error('Choose an available model for this provider.');
       const option = item.session?.configOptions?.find(
         (c: Wire) => c.category === 'model' || c.id === 'model',
       );
@@ -1967,6 +2164,21 @@ else {
       if (option.currentValue !== value) await agents.config(id, option.id, value);
     };
     agents.canConnect = () => !shuttingDown;
+    agents.promptContext = async (id) =>
+      store.state.settings.director && !taskWorkflows.owns(id)
+        ? '\n\nWorkbench Director mode: Keep this chat focused on decisions, blockers and concise progress. For a large coding task, use workbench_background_task with the configured project test action IDs. Work is isolated in a separate worktree. Report the returned task ID. Applying changes requires desktop review. Never start two writers in the same tree.'
+        : '';
+    agents.turnFinished = (id, turn) => {
+      const t = store.thread(id);
+      const profile = providers.list().find((p) => p.id === t.providerId);
+      const model = profile
+        ? profile.name +
+          ' / ' +
+          (profile.choices.find((m) => m.id === (t.providerModel ?? profile.modelId))?.model ??
+            profile.model)
+        : (t.session?.models?.currentModelId ?? 'Grok default');
+      usageHistory.record(turn, id, t.projectId, accountProfiles.active, model, t.usage ?? {});
+    };
     agents.canStart = () =>
       !shuttingDown &&
       !accountMutation &&
@@ -1991,6 +2203,7 @@ else {
       );
       if (model && !agents.hasConnection(id) && !store.thread(id).sessionId) {
         store.thread(id).providerId = providers.modelSelection(model.value);
+        store.thread(id).providerModel = store.thread(id).providerId ? model.value : undefined;
         store.flush();
       }
       for (const choice of selection.models ?? []) await agents.config(id, choice.id, choice.value);
@@ -1998,6 +2211,14 @@ else {
     };
     taskWorkflows.test = (id, actionId, revision) =>
       dispatch('actions:run', { id, actionId, revision });
+    const director = new Director(
+      store,
+      taskWorkflows,
+      actions,
+      () => agents.canStart() && !generating.size,
+    );
+    workbenchTools.extraTools = director.tools;
+    workbenchTools.extraInvoke = (id, name, input) => director.invoke(id, name, input);
     gitReview = new GitReview(store);
     background = new Background(
       store,
@@ -2039,6 +2260,15 @@ else {
         agents.cancel(id);
       },
       () => emit({ type: 'background-changed' }),
+    );
+    messaging = new Messaging(
+      store,
+      localSecrets,
+      async (id, text) => {
+        if (!background.available()) throw Error('Desktop is busy.');
+        return dispatch('agent:prompt', { id, text });
+      },
+      (id) => dispatch('agent:cancel', { id }),
     );
     terminals = new Terminals(emit, store.history);
     diagnostics = new Diagnostics(join(app.getPath('userData'), 'diagnostics'));
@@ -2095,6 +2325,8 @@ else {
   let shutdownFinished = false;
   let shutdownPending = false;
   app.on('will-quit', (event) => {
+    messaging?.stop();
+    dictation?.stop();
     desktop?.stop();
     narrator?.stop();
     pdfText?.close();
