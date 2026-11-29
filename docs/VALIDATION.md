@@ -1,6 +1,6 @@
 # Validation record
 
-Current source version: **Grok Workbench 0.9.0**, with the pinned Grok Rust library embedded instead of a packaged CLI. Linux is experimental and macOS is UNTESTED; dates below use America/New_York. Earlier sections retain historical version-specific names and results.
+Current source version: **Grok Workbench 0.9.1**, with the pinned Grok Rust library embedded instead of a packaged CLI. Linux is experimental and macOS is UNTESTED; dates below use America/New_York. Earlier sections retain historical version-specific names and results.
 
 ## Development workbench extensions (November 29, 2026)
 

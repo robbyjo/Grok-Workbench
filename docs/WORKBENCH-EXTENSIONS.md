@@ -1,6 +1,6 @@
-# Workbench extensions (development source)
+# Workbench extensions (0.9.1)
 
-These additions build on 0.9.0. They do not change the pinned Grok Build engine or the published 0.9.0 executables. No new application release or hosted integration acceptance is implied.
+Version 0.9.1 adds these workflows on the existing pinned Grok Build engine. Hosted integration acceptance remains separate from local implementation and package validation.
 
 ## Reference chats
 

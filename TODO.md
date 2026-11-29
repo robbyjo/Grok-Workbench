@@ -4,7 +4,7 @@ Windows local coding workflows come first. The detailed capability/evidence matr
 
 ## Delivered foundation
 
-- [x] Development source: bounded chat-context attachments; local visual Design Mode; configured microphone transcription; opt-in Director, durable background task result delivery and task board; UTC usage ledger/activity calendar and separate saved accounts; Telegram/Discord/Slack polling bridges; multiple models per provider. See [setup and acceptance boundaries](docs/WORKBENCH-EXTENSIONS.md). Live hosted services, physical microphone quality and a second real OAuth account remain unvalidated.
+- [x] 0.9.1: bounded chat-context attachments; local visual Design Mode; configured microphone transcription; opt-in Director, durable background task result delivery and task board; UTC usage ledger/activity calendar and separate saved accounts; Telegram/Discord/Slack polling bridges; multiple models per provider. See [setup and acceptance boundaries](docs/WORKBENCH-EXTENSIONS.md). Live hosted services, physical microphone quality and a second real OAuth account remain unvalidated.
 
 - [x] Unreleased extended workbench: local schedules, PR watches/continuation, paired mobile/REST access, native provider profiles, local document/media/browser previews, common-control localization and appearance preferences. See [scope and limits](docs/EXTENDED-WORKBENCH.md).
 
