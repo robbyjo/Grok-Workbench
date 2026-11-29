@@ -2,6 +2,16 @@
 
 Current source version: **Grok Workbench 0.9.1**, with the pinned Grok Rust library embedded instead of a packaged CLI. Linux is experimental and macOS is UNTESTED; dates below use America/New_York. Earlier sections retain historical version-specific names and results.
 
+## v0.9.1 publication (November 29, 2026)
+
+Published [v0.9.1 alpha](https://github.com/robbyjo/Grok-Workbench/releases/tag/v0.9.1) as GitHub Latest from immutable tag/source `a98335b52acbced8da4911f0dbbdf58f5b8a5b2c`. The [publisher](https://github.com/robbyjo/Grok-Workbench/actions/runs/46238921956) reused the exact accepted artifacts and verified every uploaded asset's size/digest before publication.
+
+- [Windows](https://github.com/robbyjo/Grok-Workbench/actions/runs/46233042015): backend/native MCP, source and packaged GUI acceptance, portable launch/relocation and actual replacement/restart/rollback passed. Unsigned alpha; signing job skipped by configuration.
+- [Linux](https://github.com/robbyjo/Grok-Workbench/actions/runs/46233042047): protocol/provider/profile checks, source desktop and extracted Debian/archive acceptance passed with Chromium sandbox enabled. Packages remain experimental.
+- [Mac arm64 and x64](https://github.com/robbyjo/Grok-Workbench/actions/runs/46233046369): native compilation, protocol/profile/native MCP checks and packaging passed. Both packages retain UNTESTED desktop status, ad-hoc signatures and macOS 13.0 minimum; no Apple notarization or GUI acceptance is claimed.
+- Independent public checks confirmed Latest/non-draft/non-prerelease status, the exact tag commit, all 18 uploaded asset records and all five package sizes/digests against public provenance, SHA256SUMS and per-package manifests/checksums. This metadata verification is separate from the publisher's raw-file hashing.
+- Website v0.9.1 download metadata is deployed through its public-asset readiness gate. Existing release tags/assets remain unchanged. Hosted bot/STT/provider acceptance, physical microphone quality and a second real OAuth account lifecycle remain outside these checks.
+
 ## Development workbench extensions (November 29, 2026)
 
 [Setup and scope](WORKBENCH-EXTENSIONS.md). Source additions after 0.9.0: bounded chat references, local visual Design Mode, configured dictation, opt-in Director and durable background results/task board, UTC usage history/activity calendar, separate native account homes, Telegram/Discord/Slack polling bridges and multiple models per provider. The native engine and published 0.9.0 packages are unchanged.
