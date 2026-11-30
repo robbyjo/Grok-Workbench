@@ -10,6 +10,7 @@ Published [v0.9.2 alpha](https://github.com/robbyjo/Grok-Workbench/releases/tag/
 - [Linux](https://github.com/robbyjo/Grok-Workbench/actions/runs/46341443018): 50 protocol/provider/profile tests passed, one skipped; source desktop and actual Debian/archive payload acceptance passed with the Chromium sandbox enabled. Packages remain experimental.
 - [Mac arm64 and x64](https://github.com/robbyjo/Grok-Workbench/actions/runs/46341449321): each passed 40 protocol/profile/native MCP tests, with two skipped, plus native compilation and packaging. Desktop behavior remains UNTESTED; packages have ad-hoc signatures without Apple notarization.
 - Independent public checks confirmed Latest/non-draft/non-prerelease status, the exact remote tag commit, all 18 uploaded asset records and all five package sizes/digests against public provenance, SHA256SUMS and per-package manifests/checksums. This metadata verification is separate from the publisher's raw-file hashing. Previous release tags/assets remain unchanged.
+- The [website deployment](https://github.com/robbyjo/Grok-Workbench/actions/runs/46343784400) passed its public-asset readiness gate and deployed the v0.9.2 downloads. Live HTML, CSS and JavaScript match repository bytes. Two earlier attempts uploaded the Pages artifact but failed its immediate lookup; updating the pinned upload/deploy actions to their Node 24 releases completed deployment. App release artifacts were not rebuilt or replaced.
 
 ## Ten reference chats (0.9.2 source, November 29, 2026)
 
