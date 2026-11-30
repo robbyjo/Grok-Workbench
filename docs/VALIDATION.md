@@ -2,9 +2,18 @@
 
 Current source version: **Grok Workbench 0.9.2**, with the pinned Grok Rust library embedded instead of a packaged CLI. Linux is experimental and macOS is UNTESTED; dates below use America/New_York. Earlier sections retain historical version-specific names and results.
 
+## v0.9.2 publication (November 29, 2026)
+
+Published [v0.9.2 alpha](https://github.com/robbyjo/Grok-Workbench/releases/tag/v0.9.2) as GitHub Latest from immutable tag/source `91ba45312b555f1a4fec2b4771df13041781cf4b`. The [publisher](https://github.com/robbyjo/Grok-Workbench/actions/runs/46343237978) reused the exact accepted artifacts and verified every uploaded asset's size/digest before publication. This standard three-part version was selected for compatibility with the existing packager and updater.
+
+- [Windows](https://github.com/robbyjo/Grok-Workbench/actions/runs/46341443063): 152 backend tests passed, four skipped (156 total); all 17 GUI scenarios passed against source and packaged builds. Native MCP, actual portable launch/relocation and replacement/restart/rollback passed. Unsigned alpha; signing skipped by configuration.
+- [Linux](https://github.com/robbyjo/Grok-Workbench/actions/runs/46341443018): 50 protocol/provider/profile tests passed, one skipped; source desktop and actual Debian/archive payload acceptance passed with the Chromium sandbox enabled. Packages remain experimental.
+- [Mac arm64 and x64](https://github.com/robbyjo/Grok-Workbench/actions/runs/46341449321): each passed 40 protocol/profile/native MCP tests, with two skipped, plus native compilation and packaging. Desktop behavior remains UNTESTED; packages have ad-hoc signatures without Apple notarization.
+- Independent public checks confirmed Latest/non-draft/non-prerelease status, the exact remote tag commit, all 18 uploaded asset records and all five package sizes/digests against public provenance, SHA256SUMS and per-package manifests/checksums. This metadata verification is separate from the publisher's raw-file hashing. Previous release tags/assets remain unchanged.
+
 ## Ten reference chats (0.9.2 source, November 29, 2026)
 
-The backend and composer now accept up to ten reference chats, using shared limits. The complete reference payload includes labels/wrappers within 14,000 characters and fairly divides excerpt space among selected chats, with a 4,500-character per-chat ceiling. The scrollable picker keeps Send visible. Focused acceptance passed ten backend tests, the production build/type checks and the embedded-engine GUI scenario covering ten selections, all selected preview contents, disabling an eleventh selection, removal/re-enabling and composer visibility. Published 0.9.1 assets remain unchanged; 0.9.2 publication uses the platform gates below.
+The backend and composer now accept up to ten reference chats, using shared limits. The complete reference payload includes labels/wrappers within 14,000 characters and fairly divides excerpt space among selected chats, with a 4,500-character per-chat ceiling. The scrollable picker keeps Send visible. Focused acceptance passed ten backend tests, the production build/type checks and the embedded-engine GUI scenario covering ten selections, all selected preview contents, disabling an eleventh selection, removal/re-enabling and composer visibility. Published 0.9.1 assets remain unchanged; 0.9.2 publication passed the platform gates above.
 
 ## v0.9.1 publication (November 29, 2026)
 
