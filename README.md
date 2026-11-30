@@ -2,9 +2,11 @@
 
 A Windows-first desktop graphical user interface (GUI) with **Grok Build built in**, supporting Grok account OAuth and xAI API keys. The target is comparable local coding workflows to Codex wherever Grok supports them. This is an independent Apache-2.0 project; full workflow parity is still being developed.
 
-**0.9.1 alpha · Windows 10/11 x64 · portable executable.** Linux x64 packages are experimental; macOS Intel/Apple Silicon packages are **UNTESTED until volunteer desktop validation**. See [platform notes](docs/EXPERIMENTAL-PLATFORMS.md), [TODO.md](TODO.md), the [parity audit](docs/PARITY.md), and [validation evidence](docs/VALIDATION.md).
+**0.9.2 alpha · Windows 10/11 x64 · portable executable.** Linux x64 packages are experimental; macOS Intel/Apple Silicon packages are **UNTESTED until volunteer desktop validation**. See [platform notes](docs/EXPERIMENTAL-PLATFORMS.md), [TODO.md](TODO.md), the [parity audit](docs/PARITY.md), and [validation evidence](docs/VALIDATION.md).
 
-**New in 0.9.1:** reference chats, local visual Design Mode, microphone dictation through a configured transcription service, opt-in background Director with durable result delivery, a chat task board, UTC usage history, separate saved account profiles, Telegram/Discord/Slack bot bridges and multiple models per provider. See [release notes](docs/RELEASE-0.9.1.md). See [setup, scope and validation limits](docs/WORKBENCH-EXTENSIONS.md).
+**New in 0.9.2:** attach up to ten reference chats with a shared 14,000-character context budget and a scrollable picker. See [release notes](docs/RELEASE-0.9.2.md) and [setup and scope](docs/WORKBENCH-EXTENSIONS.md).
+
+**Included from 0.9.1:** reference chats, local visual Design Mode, microphone dictation through a configured transcription service, opt-in background Director with durable result delivery, a chat task board, UTC usage history, separate saved account profiles, Telegram/Discord/Slack bot bridges and multiple models per provider. See [release notes](docs/RELEASE-0.9.1.md). See [setup, scope and validation limits](docs/WORKBENCH-EXTENSIONS.md).
 
 **New in 0.9.0:** opt-in Office copy editing and slides, PDF/OCR, illustrated JMP reports, reviewed file organization, a separate task browser, creative batches, research libraries, audio editing and editable vector graphics. Includes selected-window desktop control and prompt-driven read aloud. The embedded engine stays at 1.0.45. See [changes](docs/RELEASE-0.9.0.md) and [workflow setup and limits](docs/DESKTOP-WORKFLOWS.md).
 
@@ -12,9 +14,9 @@ A Windows-first desktop graphical user interface (GUI) with **Grok Build built i
 
 [Project website and quick-start tutorial](https://robbyjo.github.io/Grok-Workbench/) · [Website source and hosting instructions](docs/WEBSITE.md)
 
-[Windows x64 portable](https://github.com/robbyjo/Grok-Workbench/releases/download/v0.9.1/Grok-Workbench-0.9.1-Portable.exe) · [Experimental Ubuntu x64 .deb](https://github.com/robbyjo/Grok-Workbench/releases/download/v0.9.1/Grok-Workbench-0.9.1-linux-amd64-EXPERIMENTAL.deb) · [Linux x64 archive](https://github.com/robbyjo/Grok-Workbench/releases/download/v0.9.1/Grok-Workbench-0.9.1-linux-x64-EXPERIMENTAL.tar.gz)
+[Windows x64 portable](https://github.com/robbyjo/Grok-Workbench/releases/download/v0.9.2/Grok-Workbench-0.9.2-Portable.exe) · [Experimental Ubuntu x64 .deb](https://github.com/robbyjo/Grok-Workbench/releases/download/v0.9.2/Grok-Workbench-0.9.2-linux-amd64-EXPERIMENTAL.deb) · [Linux x64 archive](https://github.com/robbyjo/Grok-Workbench/releases/download/v0.9.2/Grok-Workbench-0.9.2-linux-x64-EXPERIMENTAL.tar.gz)
 
-**UNTESTED Mac builds:** [Apple Silicon](https://github.com/robbyjo/Grok-Workbench/releases/download/v0.9.1/Grok-Workbench-0.9.1-macOS-arm64-UNTESTED.zip) · [Intel](https://github.com/robbyjo/Grok-Workbench/releases/download/v0.9.1/Grok-Workbench-0.9.1-macOS-x64-UNTESTED.zip). Both declare macOS 13.0 minimum and use ad-hoc signatures without Apple notarization. [Checksums](https://github.com/robbyjo/Grok-Workbench/releases/download/v0.9.1/SHA256SUMS.txt) · [Release notes](https://github.com/robbyjo/Grok-Workbench/releases/tag/v0.9.1).
+**UNTESTED Mac builds:** [Apple Silicon](https://github.com/robbyjo/Grok-Workbench/releases/download/v0.9.2/Grok-Workbench-0.9.2-macOS-arm64-UNTESTED.zip) · [Intel](https://github.com/robbyjo/Grok-Workbench/releases/download/v0.9.2/Grok-Workbench-0.9.2-macOS-x64-UNTESTED.zip). Both declare macOS 13.0 minimum and use ad-hoc signatures without Apple notarization. [Checksums](https://github.com/robbyjo/Grok-Workbench/releases/download/v0.9.2/SHA256SUMS.txt) · [Release notes](https://github.com/robbyjo/Grok-Workbench/releases/tag/v0.9.2).
 
 **New in 0.8.4:** structured Grok questions, automatic editor/file/Git refresh with draft comparison, per-turn reported-edit review, persistent unread results, and screenshot paste/file drops. See [0.8.4 changes and limits](docs/RELEASE-0.8.4.md).
 
@@ -22,7 +24,7 @@ A Windows-first desktop graphical user interface (GUI) with **Grok Build built i
 
 ## Run on Windows
 
-1. Put `Grok-Workbench-0.9.1-Portable.exe` in a writable folder and open it. Electron, Node, the native Grok engine and its app-local Microsoft C++ runtime are included. There is no Grok CLI installation step.
+1. Put `Grok-Workbench-0.9.2-Portable.exe` in a writable folder and open it. Electron, Node, the native Grok engine and its app-local Microsoft C++ runtime are included. There is no Grok CLI installation step.
 2. Click the **account circle / Sign in to Grok** directly above **Settings**. You can sign in before opening a project. Choose **Sign in with Grok (OAuth)** and complete browser sign-in, or enter an xAI API key locally and save it. OAuth is saved in your Grok profile; API keys default to Windows encrypted storage. Both are reused after application restarts and Windows reboots on the same Windows account/machine. Uncheck **Remember with Windows encrypted storage** for a session-only API key. Authentication is also available in **Settings → Account** without a selected chat.
 3. Successful OAuth sign-in closes the account/settings dialog. If Settings has an unsaved configuration draft, its confirmation announces sign-in success and lets you keep editing. Open a project and send a prompt. Tool approvals and project-trust requests appear above the composer. **Stop turn** cancels the turn. Git and your project's development tools are needed for the corresponding workflows.
 4. Open **Settings → Integrations → MCP servers** to add a STDIO command or HTTP/SSE endpoint, test the connection, edit configuration, and inspect effective tools/policies. Reconnect after changing configuration. MCP servers can require their own Node/Python/tools and provider sign-in. The optional [official GitHub OAuth MCP integration](docs/GITHUB-MCP.md) has real identity-check acceptance.

@@ -90,6 +90,20 @@ test(
             updatedAt: now,
             entries: [{ id: 'ref-message', type: 'user', text: 'REFERENCE_CONTEXT_OK' }],
           },
+          ...Array.from({ length: 10 }, (_, index) => ({
+            id: `extra-reference-${index}`,
+            projectId: 'p',
+            cwd: project,
+            title: `Extra reference ${index}`,
+            status: 'idle',
+            archived: false,
+            pinned: false,
+            createdAt: now,
+            updatedAt: now,
+            entries: [
+              { id: `extra-entry-${index}`, type: 'user', text: `EXTRA_REFERENCE_${index}_OK` },
+            ],
+          })),
         ],
       }),
     );
@@ -139,8 +153,27 @@ test(
         await window.desktop.call('providers:select', { id: 't', providerId: rows[0].id });
         return rows[0];
       }, origin + '/v1');
-      await page.getByText('Reference chats (0/3)', { exact: true }).click();
+      await page.getByText('Reference chats (0/10)', { exact: true }).click();
       await page.getByLabel('Add reference chat').selectOption('reference');
+      for (let index = 0; index < 9; index++)
+        await page.getByLabel('Add reference chat').selectOption(`extra-reference-${index}`);
+      await expect(page.getByText('Reference chats (10/10)', { exact: true })).toBeVisible();
+      await expect(page.getByLabel('Add reference chat')).toBeDisabled();
+      await expect(
+        page.getByRole('button', { name: 'Send message', exact: true }),
+      ).toBeInViewport();
+      await page.getByRole('button', { name: 'Preview reference context', exact: true }).click();
+      for (let index = 0; index < 9; index++)
+        await expect(page.locator('.extension-preview')).toContainText(
+          `EXTRA_REFERENCE_${index}_OK`,
+        );
+      for (let index = 0; index < 9; index++)
+        await page
+          .locator('.composer-extension .input-row')
+          .filter({ hasText: `Extra reference ${index}` })
+          .getByRole('button', { name: 'Remove reference', exact: true })
+          .click();
+      await expect(page.getByLabel('Add reference chat')).toBeEnabled();
       await page.getByRole('button', { name: 'Preview reference context', exact: true }).click();
       await expect(page.locator('.extension-preview')).toContainText('REFERENCE_CONTEXT_OK');
       await page.getByLabel('Message Grok', { exact: true }).fill('Use the attached context.');

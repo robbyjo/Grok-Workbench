@@ -1,12 +1,12 @@
-# Workbench extensions (0.9.1)
+# Workbench extensions (0.9.2)
 
-Version 0.9.1 adds these workflows on the existing pinned Grok Build engine. Hosted integration acceptance remains separate from local implementation and package validation.
+Version 0.9.2 includes these workflows on the existing pinned Grok Build engine. Hosted integration acceptance remains separate from local implementation and package validation.
 
 ## Reference chats
 
-Open a chat and expand **Reference chats** above the composer. Choose up to three other current chats, select recent messages, user messages or an extended excerpt, and use **Preview reference context** before sending. References may cross projects. Archived chats and hidden projects are excluded; self and duplicate references are refused. Review the excerpt before sending it to a different provider.
+Open a chat and expand **Reference chats** above the composer. Version 0.9.2 supports up to **10** other current chats; 0.9.1 supports three. Select recent messages, user messages or an extended excerpt, and use **Preview reference context** before sending. References may cross projects. Archived chats and hidden projects are excluded; self and duplicate references are refused. Review the excerpt before sending it to a different provider.
 
-The next prompt includes bounded, explicitly quoted context while the visible user message records reference names and scopes. Source chats remain unchanged. Each source is limited to 4,500 characters; all sources together stay below 14,000 characters. Recent/user scopes select at most 16 messages; extended scope selects at most 40, from a bounded 200-entry tail. Individual messages are bounded to 2,000 characters. This is an excerpt, not a complete journal merge. Nested references are not expanded. Selection is retained with composer recovery drafts and cleared after a successful send. Referenced prompts cannot be queued while a turn is active.
+The next prompt includes bounded, explicitly quoted context while the visible user message records reference names and scopes. Source chats remain unchanged. The complete reference context, including labels and the quotation wrapper, stays within 14,000 characters. Excerpt space is divided equally across selected chats, up to 4,500 characters per chat, so later selections also contribute. More selected chats mean shorter excerpts. Recent/user scopes select at most 16 messages; extended scope selects at most 40, from a bounded 200-entry tail. Individual messages are bounded to 2,000 characters. This is an excerpt, not a complete journal merge. Nested references are not expanded. Selection is retained with composer recovery drafts and cleared after a successful send. Referenced prompts cannot be queued while a turn is active.
 
 ## Visual Design Mode
 

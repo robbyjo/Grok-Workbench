@@ -2495,6 +2495,11 @@ pre,
 .design-mode summary {
   cursor: pointer;
 }
+.composer-extension[open] {
+  max-height: min(40vh, 360px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
 .composer-extension p,
 .design-mode p {
   max-width: 75ch;

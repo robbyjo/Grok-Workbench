@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Wire } from '../shared/types';
+import { CHAT_REFERENCE_LIMIT } from '../shared/chat-context';
 export function ChatReferences({
   id,
   value,
@@ -27,14 +28,16 @@ export function ChatReferences({
         if (e.currentTarget.open) refresh();
       }}
     >
-      <summary>Reference chats ({value.length}/3)</summary>
+      <summary>
+        Reference chats ({value.length}/{CHAT_REFERENCE_LIMIT})
+      </summary>
       <p>
         Choose conversation excerpts to send with your next message. References can cross projects;
         review their contents before sending.
       </p>
       <select
         aria-label="Add reference chat"
-        disabled={disabled || value.length >= 3}
+        disabled={disabled || value.length >= CHAT_REFERENCE_LIMIT}
         value=""
         onChange={(e) => {
           changed([...value, { id: e.target.value, scope: 'recent' }]);

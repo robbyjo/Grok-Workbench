@@ -74,6 +74,37 @@ test('chat references use durable bounded excerpts, reject hidden/self/duplicate
     f.store.history.db.close();
   }
 });
+test('ten chat references share the complete context budget without starving later chats and reject eleven', () => {
+  const f = fixture();
+  try {
+    const refs = Array.from({ length: 11 }, (_, index) => {
+      const chat = f.store.create(f.p.id, f.root);
+      chat.title = `Reference ${index} ` + 'title '.repeat(15);
+      chat.entries.push({
+        id: `entry-${index}`,
+        type: 'user',
+        text: `CHAT_MARKER_${index}_END ` + 'content '.repeat(600),
+      });
+      return { id: chat.id, scope: 'recent' };
+    });
+    f.store.flush();
+    const context = new ChatContext(f.store);
+    const result = context.expand(f.t.id, refs.slice(0, 10));
+    assert.equal(result.sources.length, 10);
+    assert.ok(result.text.length <= 14000);
+    for (let index = 0; index < 10; index++) {
+      assert.ok(result.text.includes(`CHAT_MARKER_${index}_END`));
+      assert.equal(result.sources[index].truncated, true);
+    }
+    assert.throws(() => context.expand(f.t.id, refs), /up to 10/);
+    assert.deepEqual(context.expand(f.t.id, []), { sources: [], text: '' });
+    const single = context.expand(f.t.id, refs.slice(0, 1));
+    assert.equal(single.sources[0].truncated, true);
+    assert.ok(single.text.length <= 14000);
+  } finally {
+    f.store.history.db.close();
+  }
+});
 test('usage ledger deduplicates turns and excludes cumulative or partial costs from known totals', () => {
   const f = fixture();
   try {

@@ -1,0 +1,3 @@
+export const CHAT_REFERENCE_LIMIT = 10;
+export const CHAT_CONTEXT_LIMIT = 14000;
+export const CHAT_EXCERPT_LIMIT = 4500;

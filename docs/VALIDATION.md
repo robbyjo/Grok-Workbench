@@ -1,6 +1,10 @@
 # Validation record
 
-Current source version: **Grok Workbench 0.9.1**, with the pinned Grok Rust library embedded instead of a packaged CLI. Linux is experimental and macOS is UNTESTED; dates below use America/New_York. Earlier sections retain historical version-specific names and results.
+Current source version: **Grok Workbench 0.9.2**, with the pinned Grok Rust library embedded instead of a packaged CLI. Linux is experimental and macOS is UNTESTED; dates below use America/New_York. Earlier sections retain historical version-specific names and results.
+
+## Ten reference chats (0.9.2 source, November 29, 2026)
+
+The backend and composer now accept up to ten reference chats, using shared limits. The complete reference payload includes labels/wrappers within 14,000 characters and fairly divides excerpt space among selected chats, with a 4,500-character per-chat ceiling. The scrollable picker keeps Send visible. Focused acceptance passed ten backend tests, the production build/type checks and the embedded-engine GUI scenario covering ten selections, all selected preview contents, disabling an eleventh selection, removal/re-enabling and composer visibility. Published 0.9.1 assets remain unchanged; 0.9.2 publication uses the platform gates below.
 
 ## v0.9.1 publication (November 29, 2026)
 
